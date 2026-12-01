@@ -10,8 +10,9 @@ const THEMES = { pine: '', brass: 'hero-brass', ink: 'hero-ink' }
 const FIRST = {
   id: 'intro',
   title: 'Cari kos yang cocok, booking dari mana saja',
-  subtitle: 'Bandingkan harga, lihat foto dan fasilitas, lalu pesan kamar tanpa perlu survei berulang.',
+  subtitle: '...',
   theme: 'pine',
+  image_url: 'src/components/img/slide1.jpg',   // tambahkan
 }
 
 // Hanya izinkan tautan internal atau https (mencegah javascript: dari data banner)
@@ -68,6 +69,7 @@ export default function HeroCarousel({ discounts = [] }) {
     const max = Math.max(...discounts.map((d) => Number(d.percent)))
     fallback.push({
       id: 'promo-durasi', theme: 'brass', cta_label: 'Cari kos sekarang', cta_link: '#hasil',
+      image_url: 'src/components/img/slide3.webp',   // tambahkan
       title: `Sewa lebih lama, hemat sampai ${max}%`,
       subtitle: `Diskon otomatis untuk sewa ${discounts.map((d) => d.months).join(', ')} bulan, ditambah kode promo saat booking.`,
     })
@@ -76,6 +78,19 @@ export default function HeroCarousel({ discounts = [] }) {
     id: 'untuk-pemilik', theme: 'ink', cta_label: 'Daftar sebagai pemilik', cta_link: '/register',
     title: 'Punya kos? Pasang listing-mu gratis',
     subtitle: 'Atur harga dan foto, lalu terima booking langsung dari calon penghuni.',
+    image_url: 'src/components/img/slide2.png',   // tambahkan
+  })
+  fallback.push({
+    id: 'filter-lengkap', theme: 'pine', cta_label: 'Mulai mencari', cta_link: '#hasil',
+    title: 'Filter sesuai kebutuhanmu',
+    subtitle: 'Cari berdasarkan kota, tipe kos, rentang harga, dan fasilitas seperti AC, WiFi, atau kamar mandi dalam.',
+    image_url: 'src/components/img/slide4.png',
+  })
+  fallback.push({
+    id: 'ulasan-penghuni', theme: 'brass', cta_label: 'Lihat kos pilihan', cta_link: '#hasil',
+    title: 'Baca ulasan dari penghuni',
+    subtitle: 'Lihat pengalaman penyewa sebelumnya sebelum kamu memutuskan.',
+    image_url: 'src/components/img/slide5.webp',
   })
 
   const slides = [FIRST, ...(banners.length ? banners : fallback)]
