@@ -31,7 +31,9 @@ export default function Footer() {
     <footer className="mt-16 bg-pine-dark text-white">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3 lg:pr-6">
-          <Link to="/" className="block text-xl font-extrabold tracking-tight">KostFinder</Link>
+          <Link to="/" className="flex items-center" aria-label="KostFinder, ke beranda">
+          <img src="src/components/img/logo.png" alt="KostFinder" className="h-8 w-auto" />
+          </Link>
           <p className="text-sm leading-relaxed text-white/80">
             Cari, bandingkan, dan booking kos dalam satu tempat. Harga jelas, foto lengkap, dan ulasan dari penghuni.
           </p>
