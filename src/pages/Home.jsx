@@ -56,7 +56,6 @@ export default function Home() {
         .select('*')
         .in('status', ['published', 'full'])
         .order('created_at', { ascending: false })
-      if (filters.city) q = q.ilike('city', `%${filters.city}%`)
       if (filters.gender) q = q.eq('gender_type', filters.gender)
       if (filters.min) q = q.gte('price_monthly', Number(filters.min))
       if (filters.max) q = q.lte('price_monthly', Number(filters.max))
@@ -68,12 +67,15 @@ export default function Home() {
       setLoading(false)
     }, 300)
     return () => clearTimeout(t)
-  }, [filters, facilityFilter])
+  }, [filters.gender, filters.min, filters.max, facilityFilter])
 
   const onFav = (id) => (user ? toggle(id) : navigate('/login'))
   const noFacilityFilter = facilityFilter.include.length === 0 && facilityFilter.exclude.length === 0
-  const noFilter = !filters.city && !filters.gender && !filters.min && !filters.max && noFacilityFilter
-  const toResults = () => document.getElementById('hasil')?.scrollIntoView({ behavior: 'smooth' })
+  const hasOtherFilter = Boolean(filters.gender || filters.min || filters.max) || !noFacilityFilter
+  const toResults = () => {
+    const target = document.getElementById('rekomendasi-kota') || document.getElementById('hasil')
+    target?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   return (
     <>
@@ -95,17 +97,21 @@ export default function Home() {
           </div>
         )}
 
-        {noFilter && (
-          <CityRecommendations
-            onPickCity={(city) => { setFilters({ ...filters, city }); toResults() }}
-            isFav={(id) => ids.has(id)}
-            onToggleFav={onFav}
-          />
+        {/* Muncul HANYA setelah tombol "Pilih di Peta" dipakai */}
+        {filters.city && (
+          <div id="rekomendasi-kota" className="scroll-mt-24">
+            <CityRecommendations
+              city={filters.city}
+              isFav={(id) => ids.has(id)}
+              onToggleFav={onFav}
+            />
+          </div>
         )}
 
+        {/* Tetap tampil meskipun daerah sudah dipilih */}
         <section id="hasil" className="scroll-mt-24 space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-2xl font-extrabold">{noFilter ? 'Semua kos' : 'Hasil pencarian'}</h2>
+            <h2 className="text-2xl font-extrabold">{hasOtherFilter ? 'Hasil pencarian' : 'Semua kos'}</h2>
             {!loading && <p className="text-sm text-slate-600">{listings.length} kos ditemukan</p>}
           </div>
 
@@ -128,7 +134,7 @@ export default function Home() {
             <div className="rounded-2xl bg-white px-6 py-14 text-center ring-1 ring-slate-200/80">
               <Icon name="search" className="mx-auto h-10 w-10 text-slate-300" />
               <p className="mt-3 font-bold">Belum ada kos yang cocok</p>
-              <p className="mt-1 text-sm text-slate-600">Coba ganti kota, tipe, atau naikkan batas harga.</p>
+              <p className="mt-1 text-sm text-slate-600">Coba ganti tipe, fasilitas, atau naikkan batas harga.</p>
               <button className="btn mt-4" onClick={() => { setFilters(EMPTY); setFacilityFilter(EMPTY_FACILITY) }}>Hapus semua filter</button>
             </div>
           ) : (
@@ -138,7 +144,7 @@ export default function Home() {
           )}
         </section>
 
-        {noFilter && (
+        {!hasOtherFilter && (
           <section className="space-y-5">
             <h2 className="text-2xl font-extrabold">Kenapa pakai KostFinder</h2>
             <div className="grid gap-8 md:grid-cols-3">
