@@ -67,23 +67,15 @@ export default function Home() {
       setLoading(false)
     }, 300)
     return () => clearTimeout(t)
-<<<<<<< HEAD
-  }, [filters, facilityFilter])
+  }, [filters.gender, filters.min, filters.max, facilityFilter])
 
   const onFav = (id) => (user ? toggle(id) : navigate('/login'))
   const noFacilityFilter = facilityFilter.include.length === 0 && facilityFilter.exclude.length === 0
-  const noFilter = !filters.city && !filters.gender && !filters.min && !filters.max && noFacilityFilter
-  const toResults = () => document.getElementById('hasil')?.scrollIntoView({ behavior: 'smooth' })
-=======
-  }, [filters.gender, filters.min, filters.max])
-
-  const onFav = (id) => (user ? toggle(id) : navigate('/login'))
-  const hasOtherFilter = Boolean(filters.gender || filters.min || filters.max)
+  const hasOtherFilter = Boolean(filters.gender || filters.min || filters.max) || !noFacilityFilter
   const toResults = () => {
     const target = document.getElementById('rekomendasi-kota') || document.getElementById('hasil')
     target?.scrollIntoView({ behavior: 'smooth' })
   }
->>>>>>> origin/feat/map-update
 
   return (
     <>
@@ -142,13 +134,8 @@ export default function Home() {
             <div className="rounded-2xl bg-white px-6 py-14 text-center ring-1 ring-slate-200/80">
               <Icon name="search" className="mx-auto h-10 w-10 text-slate-300" />
               <p className="mt-3 font-bold">Belum ada kos yang cocok</p>
-<<<<<<< HEAD
-              <p className="mt-1 text-sm text-slate-600">Coba ganti kota, tipe, atau naikkan batas harga.</p>
+              <p className="mt-1 text-sm text-slate-600">Coba ganti tipe, fasilitas, atau naikkan batas harga.</p>
               <button className="btn mt-4" onClick={() => { setFilters(EMPTY); setFacilityFilter(EMPTY_FACILITY) }}>Hapus semua filter</button>
-=======
-              <p className="mt-1 text-sm text-slate-600">Coba ganti tipe atau naikkan batas harga.</p>
-              <button className="btn mt-4" onClick={() => setFilters(EMPTY)}>Hapus semua filter</button>
->>>>>>> origin/feat/map-update
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
