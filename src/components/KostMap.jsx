@@ -1,24 +1,32 @@
 import { useEffect, useRef } from 'react'
-import L from 'leaflet'
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
-import markerIcon from 'leaflet/dist/images/marker-icon.png'
-import markerShadow from 'leaflet/dist/images/marker-shadow.png'
+import * as maplibregl from 'maplibre-gl'
 import { rupiah } from '../lib/supabaseClient'
 
-delete L.Icon.Default.prototype._getIconUrl
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: markerIcon2x,
-    iconUrl: markerIcon,
-    shadowUrl: markerShadow,
-})
-
-const kostPinIcon = L.divIcon({
-    className: '',
-    html: `<div style="background:#0f4c3a;color:#fff;width:30px;height:30px;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:14px;">🏠</div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 30],
-    popupAnchor: [0, -28],
-})
+const MAP_STYLE = {
+    version: 8,
+    sources: {
+        'google-roadmap': {
+            type: 'raster',
+            tiles: [
+                'https://mt0.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                'https://mt2.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                'https://mt3.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+            ],
+            tileSize: 256,
+            attribution: '© Google Maps',
+        },
+    },
+    layers: [
+        {
+            id: 'google-roadmap-layer',
+            type: 'raster',
+            source: 'google-roadmap',
+            minzoom: 0,
+            maxzoom: 20,
+        },
+    ],
+}
 
 export default function KostMap({
     center = [-2.5, 118.0],
@@ -30,22 +38,26 @@ export default function KostMap({
 }) {
     const containerRef = useRef(null)
     const mapRef = useRef(null)
-    const layerRef = useRef(null)
+    const markerObjsRef = useRef([])
     const onClickRef = useRef(onMapClick)
     onClickRef.current = onMapClick
 
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return
 
-        const map = L.map(containerRef.current).setView(center, zoom)
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors',
-        }).addTo(map)
+        const map = new maplibregl.Map({
+            container: containerRef.current,
+            style: MAP_STYLE,
+            center: [center[1], center[0]], // MapLibre menggunakan urutan [lng, lat]
+            zoom,
+        })
 
-        layerRef.current = L.layerGroup().addTo(map)
+        map.addControl(new maplibregl.NavigationControl(), 'top-right')
 
         map.on('click', (e) => {
-            if (onClickRef.current) onClickRef.current(e.latlng.lat, e.latlng.lng)
+            if (onClickRef.current) {
+                onClickRef.current(e.lngLat.lat, e.lngLat.lng)
+            }
         })
 
         mapRef.current = map
@@ -56,35 +68,64 @@ export default function KostMap({
     }, [])
 
     useEffect(() => {
-        if (!mapRef.current || !layerRef.current) return
-        const layer = layerRef.current
-        layer.clearLayers()
+        const map = mapRef.current
+        if (!map) return
 
-        markers.forEach((m) => {
-            if (m.latitude == null || m.longitude == null) return
-            const ratingText = m.reviews > 0 ? `★ ${Number(m.rating).toFixed(1)} (${m.reviews})` : 'Baru'
+        markerObjsRef.current.forEach((m) => m.remove())
+        markerObjsRef.current = []
+
+        markers.forEach((item) => {
+            if (item.latitude == null || item.longitude == null) return
+
+            const el = document.createElement('div')
+            el.style.cssText =
+                'background:#0f4c3a;color:#fff;width:30px;height:30px;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:14px;cursor:pointer;'
+            el.textContent = '🏠'
+
+            const ratingText =
+                item.reviews > 0 ? `★ ${Number(item.rating).toFixed(1)} (${item.reviews})` : 'Baru'
+
             const popupHtml = `
-        <div style="min-width:170px;font-family:sans-serif">
-          <div style="font-weight:700;font-size:13px;color:#0f172a">${m.title}</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px">${m.city} · ${ratingText}</div>
-          <div style="font-weight:800;font-size:13px;color:#0f4c3a;margin-top:4px">${rupiah(m.price_monthly)}/bln</div>
-          <a href="/kos/${m.id}" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:600;color:#0f4c3a;text-decoration:underline">Lihat detail →</a>
+        <div style="min-width:170px;font-family:sans-serif;padding:2px">
+          <div style="font-weight:700;font-size:13px;color:#0f172a">${item.title}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px">${item.city} · ${ratingText}</div>
+          <div style="font-weight:800;font-size:13px;color:#0f4c3a;margin-top:4px">${rupiah(item.price_monthly)}/bln</div>
+          <a href="/kos/${item.id}" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:600;color:#0f4c3a;text-decoration:underline">Lihat detail →</a>
         </div>
       `
-            L.marker([Number(m.latitude), Number(m.longitude)], { icon: kostPinIcon })
-                .bindPopup(popupHtml)
-                .addTo(layer)
+
+            const popup = new maplibregl.Popup({ offset: 18 }).setHTML(popupHtml)
+
+            const marker = new maplibregl.Marker({ element: el })
+                .setLngLat([Number(item.longitude), Number(item.latitude)])
+                .setPopup(popup)
+                .addTo(map)
+
+            markerObjsRef.current.push(marker)
         })
 
         if (pickedPoint?.lat != null && pickedPoint?.lng != null) {
-            L.marker([pickedPoint.lat, pickedPoint.lng]).addTo(layer)
+            const pickedMarker = new maplibregl.Marker({ color: '#0f4c3a' })
+                .setLngLat([Number(pickedPoint.lng), Number(pickedPoint.lat)])
+                .addTo(map)
+
+            markerObjsRef.current.push(pickedMarker)
         }
     }, [markers, pickedPoint])
 
     useEffect(() => {
         if (!mapRef.current) return
-        mapRef.current.setView(center, zoom, { animate: true })
+        mapRef.current.flyTo({
+            center: [center[1], center[0]],
+            zoom,
+            essential: true,
+        })
     }, [center[0], center[1], zoom])
 
-    return <div ref={containerRef} className={`w-full overflow-hidden rounded-xl border border-slate-200 z-0 ${heightClass}`} />
+    return (
+        <div
+            ref={containerRef}
+            className={`relative z-0 w-full overflow-hidden rounded-xl border border-slate-200 ${heightClass}`}
+        />
+    )
 }
