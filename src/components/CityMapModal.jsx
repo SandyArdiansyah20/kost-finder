@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import KostMap from './KostMap.jsx'
-
-function cleanCityName(raw = '') {
-    return raw
-        .replace(/^(Kota|Kabupaten|Kab\.|City of)\s+/i, '')
-        .trim()
-}
+import { detectCityFromCoords } from '../lib/geocode.js'
 
 export default function CityMapModal({ open, onClose, currentCity, onSelectCity }) {
     const [mapPins, setMapPins] = useState([])
@@ -28,10 +23,17 @@ export default function CityMapModal({ open, onClose, currentCity, onSelectCity 
                     .not('longitude', 'is', null)
 
                 if (cancelled) return
-                setMapPins(pinned ?? [])
+
+                const validPins = (pinned ?? []).filter((p) => {
+                    const lat = Number(p.latitude)
+                    const lng = Number(p.longitude)
+                    return lat !== 0 && lng !== 0 && lat >= -11 && lat <= 6 && lng >= 95 && lng <= 141
+                })
+
+                setMapPins(validPins)
 
                 if (currentCity) {
-                    const pinInCity = (pinned ?? []).find((p) =>
+                    const pinInCity = validPins.find((p) =>
                         p.city?.toLowerCase().includes(currentCity.toLowerCase())
                     )
                     if (pinInCity) {
@@ -67,21 +69,7 @@ export default function CityMapModal({ open, onClose, currentCity, onSelectCity 
         setErrorMsg('')
 
         try {
-            const res = await fetch(
-                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=10&addressdetails=1`
-            )
-            const data = await res.json()
-            const addr = data?.address ?? {}
-            const rawCity =
-                addr.city ||
-                addr.town ||
-                addr.county ||
-                addr.municipality ||
-                addr.state_district ||
-                addr.state ||
-                ''
-
-            const detected = cleanCityName(rawCity)
+            const detected = await detectCityFromCoords(lat, lng)
             if (detected) {
                 onSelectCity(detected)
                 onClose()
