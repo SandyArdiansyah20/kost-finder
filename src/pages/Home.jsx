@@ -4,12 +4,14 @@ import { supabase } from '../lib/supabaseClient'
 import FilterBar from '../components/FilterBar.jsx'
 import ListingCard from '../components/ListingCard.jsx'
 import CityRecommendations from '../components/CityRecommendations.jsx'
+import FacilityFilter from '../components/FacilityFilter.jsx'
 import HeroCarousel from '../components/HeroCarousel.jsx'
 import { Icon } from '../components/Icons.jsx'
 import { useFavorites } from '../hooks/useFavorites.js'
 import { useAuth } from '../hooks/useAuth.jsx'
 
 const EMPTY = { city: '', gender: '', min: '', max: '' }
+const EMPTY_FACILITY = { include: [], exclude: [] }
 const TYPES = [['', 'Semua'], ['putra', 'Putra'], ['putri', 'Putri'], ['campur', 'Campur']]
 const BENEFITS = [
   ['calendar', 'Booking online', 'Pilih durasi dan tanggal masuk, lalu pemilik mengonfirmasi langsung di aplikasi.'],
@@ -32,6 +34,7 @@ function CardSkeleton() {
 
 export default function Home() {
   const [filters, setFilters] = useState(EMPTY)
+  const [facilityFilter, setFacilityFilter] = useState(EMPTY_FACILITY)
   const [listings, setListings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -48,27 +51,27 @@ export default function Home() {
   useEffect(() => {
     const t = setTimeout(async () => {
       setLoading(true)
-      let q = supabase.from('listings')
-        .select('*, listing_images(image_url, position), listing_facilities(facilities(name))')
+      // view milik rekan: sudah berisi facility_names dan listing_images
+      let q = supabase.from('listings_with_facilities')
+        .select('*')
         .in('status', ['published', 'full'])
         .order('created_at', { ascending: false })
       if (filters.gender) q = q.eq('gender_type', filters.gender)
       if (filters.min) q = q.gte('price_monthly', Number(filters.min))
       if (filters.max) q = q.lte('price_monthly', Number(filters.max))
+      if (facilityFilter.include.length > 0) q = q.contains('facility_names', facilityFilter.include)
+      for (const name of facilityFilter.exclude) q = q.not('facility_names', 'cs', `{"${name}"}`)
       const { data, error } = await q
       if (error) setError(error.message)
       else { setError(''); setListings(data) }
       setLoading(false)
     }, 300)
     return () => clearTimeout(t)
-  }, [filters.gender, filters.min, filters.max])
+  }, [filters])
 
   const onFav = (id) => (user ? toggle(id) : navigate('/login'))
-  const hasOtherFilter = Boolean(filters.gender || filters.min || filters.max)
-  const toResults = () => {
-    const target = document.getElementById('rekomendasi-kota') || document.getElementById('hasil')
-    target?.scrollIntoView({ behavior: 'smooth' })
-  }
+  const noFilter = !filters.city && !filters.gender && !filters.min && !filters.max
+  const toResults = () => document.getElementById('hasil')?.scrollIntoView({ behavior: 'smooth' })
 
   return (
     <>
@@ -115,6 +118,8 @@ export default function Home() {
             ))}
           </div>
 
+          <FacilityFilter value={facilityFilter} onChange={setFacilityFilter} />
+
           {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Gagal memuat data: {error}</p>}
 
           {loading ? (
@@ -125,7 +130,7 @@ export default function Home() {
             <div className="rounded-2xl bg-white px-6 py-14 text-center ring-1 ring-slate-200/80">
               <Icon name="search" className="mx-auto h-10 w-10 text-slate-300" />
               <p className="mt-3 font-bold">Belum ada kos yang cocok</p>
-              <p className="mt-1 text-sm text-slate-600">Coba ganti tipe atau naikkan batas harga.</p>
+              <p className="mt-1 text-sm text-slate-600">Coba ganti kota, tipe, atau naikkan batas harga.</p>
               <button className="btn mt-4" onClick={() => setFilters(EMPTY)}>Hapus semua filter</button>
             </div>
           ) : (

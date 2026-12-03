@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import Navbar from './components/Navbar.jsx'
+import Footer from './components/Footer.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Home from './pages/Home.jsx'
 import ListingDetail from './pages/ListingDetail.jsx'
@@ -16,9 +17,9 @@ import OwnerBookings from './pages/owner/Bookings.jsx'
 
 export default function App() {
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/tentang" element={<About />} />
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="*" element={<p className="py-20 text-center">Halaman tidak ditemukan.</p>} />
         </Routes>
       </main>
-    </>
+      <Footer />
+    </div>
   )
 }

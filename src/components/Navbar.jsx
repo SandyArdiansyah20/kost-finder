@@ -48,8 +48,8 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <div className="flex items-center gap-8">
-          <Link to="/" className="shrink-0 text-xl font-extrabold tracking-tight text-pine">
-            KostFinder
+          <Link to="/" className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight text-pine">
+            <img src="/src/components/img/logo.png" alt="KostFinder" className="h-12 w-32 object-contain" />
           </Link>
 
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate-800 md:flex">
