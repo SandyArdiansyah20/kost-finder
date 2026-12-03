@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../hooks/useAuth.jsx'
+import KostMap from '../../components/KostMap.jsx'
 
 const EMPTY = {
   title: '', description: '', price_monthly: '', city: '', address: '',
@@ -20,6 +21,8 @@ export default function ListingForm() {
   const [existing, setExisting] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [mapCenter, setMapCenter] = useState([-6.2, 106.816666])
+  const [mapZoom, setMapZoom] = useState(11)
 
   useEffect(() => {
     supabase.from('facilities').select('*').order('id').then(({ data }) => setFacilities(data ?? []))
@@ -31,6 +34,10 @@ export default function ListingForm() {
           setForm({ ...EMPTY, ...rest })
           setExisting(listing_images)
           setSelected(new Set(listing_facilities.map((f) => f.facility_id)))
+          if (rest.latitude != null && rest.longitude != null) {
+            setMapCenter([Number(rest.latitude), Number(rest.longitude)])
+            setMapZoom(15)
+          }
         })
     }
   }, [id])
@@ -40,6 +47,22 @@ export default function ListingForm() {
     const n = new Set(selected)
     n.has(fid) ? n.delete(fid) : n.add(fid)
     setSelected(n)
+  }
+
+  const focusCityOnMap = async () => {
+    if (!form.city.trim()) return
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(form.city + ', Indonesia')}`
+      )
+      const data = await res.json()
+      if (data?.[0]) {
+        setMapCenter([Number(data[0].lat), Number(data[0].lon)])
+        setMapZoom(13)
+      }
+    } catch {
+      // abaikan jika gagal mencari kota
+    }
   }
 
   const submit = async (e) => {
@@ -52,8 +75,8 @@ export default function ListingForm() {
         price_monthly: Number(form.price_monthly),
         city: form.city,
         address: form.address,
-        latitude: form.latitude === '' ? null : Number(form.latitude),
-        longitude: form.longitude === '' ? null : Number(form.longitude),
+        latitude: form.latitude === '' || form.latitude == null ? null : Number(form.latitude),
+        longitude: form.longitude === '' || form.longitude == null ? null : Number(form.longitude),
         gender_type: form.gender_type,
         room_available: Number(form.room_available),
         status: form.status,
@@ -69,7 +92,6 @@ export default function ListingForm() {
         listingId = data.id
       }
 
-      // fasilitas: hapus lalu isi ulang
       await supabase.from('listing_facilities').delete().eq('listing_id', listingId)
       if (selected.size) {
         const { error } = await supabase.from('listing_facilities')
@@ -77,7 +99,6 @@ export default function ListingForm() {
         if (error) throw error
       }
 
-      // upload foto baru
       let pos = existing.length
       for (const file of files) {
         const path = `${user.id}/${listingId}/${Date.now()}-${file.name.replace(/\s+/g, '_')}`
@@ -101,6 +122,8 @@ export default function ListingForm() {
     setExisting(existing.filter((i) => i.id !== img.id))
   }
 
+  const hasCoords = form.latitude !== '' && form.latitude != null && form.longitude !== '' && form.longitude != null
+
   return (
     <form onSubmit={submit} className="mx-auto max-w-2xl space-y-4 rounded-xl bg-white p-6 shadow-sm">
       <h1 className="text-2xl font-extrabold">{editing ? 'Ubah kos' : 'Tambah kos'}</h1>
@@ -111,15 +134,50 @@ export default function ListingForm() {
       <div className="grid gap-3 sm:grid-cols-2">
         <input className="input" type="number" min="0" placeholder="Harga per bulan (Rp)" required value={form.price_monthly} onChange={set('price_monthly')} />
         <input className="input" type="number" min="0" placeholder="Jumlah kamar tersedia" value={form.room_available} onChange={set('room_available')} />
-        <input className="input" placeholder="Kota" required value={form.city} onChange={set('city')} />
+        <input
+          className="input"
+          placeholder="Kota"
+          required
+          value={form.city}
+          onChange={set('city')}
+          onBlur={focusCityOnMap}
+        />
         <select className="input" value={form.gender_type} onChange={set('gender_type')}>
           <option value="putra">Putra</option><option value="putri">Putri</option><option value="campur">Campur</option>
         </select>
       </div>
       <input className="input" placeholder="Alamat lengkap" value={form.address} onChange={set('address')} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input className="input" type="number" step="any" placeholder="Latitude (opsional)" value={form.latitude ?? ''} onChange={set('latitude')} />
-        <input className="input" type="number" step="any" placeholder="Longitude (opsional)" value={form.longitude ?? ''} onChange={set('longitude')} />
+
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold text-slate-800">Titik Lokasi Kos di Peta</span>
+          {hasCoords && (
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, latitude: '', longitude: '' })}
+              className="text-xs font-medium text-red-600 hover:underline"
+            >
+              Hapus pin
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-slate-500">
+          Klik pada peta untuk menandai posisi persis kos Anda agar muncul sebagai pin di beranda.
+        </p>
+        <KostMap
+          center={mapCenter}
+          zoom={mapZoom}
+          pickedPoint={hasCoords ? { lat: Number(form.latitude), lng: Number(form.longitude) } : null}
+          onMapClick={(lat, lng) => {
+            setForm({ ...form, latitude: lat.toFixed(6), longitude: lng.toFixed(6) })
+            setMapCenter([lat, lng])
+          }}
+          heightClass="h-60"
+        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input className="input bg-white" type="number" step="any" placeholder="Latitude (otomatis dari peta)" value={form.latitude ?? ''} onChange={set('latitude')} />
+          <input className="input bg-white" type="number" step="any" placeholder="Longitude (otomatis dari peta)" value={form.longitude ?? ''} onChange={set('longitude')} />
+        </div>
       </div>
 
       <fieldset>
