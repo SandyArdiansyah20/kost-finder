@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.jsx'
+import logo from './img/logo.png'
 
 export default function Navbar() {
   const { user, profile, isOwner, signOut } = useAuth()
@@ -48,8 +49,8 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <div className="flex items-center gap-8">
-          <Link to="/" className="flex items-center" aria-label="KostFinder, ke beranda">
-          <img src="src/components/img/logo.png" alt="KostFinder" className="h-8 w-auto" />
+          <Link to="/" className="flex shrink-0 items-center" aria-label="KostFinder, ke beranda">
+            <img src={logo} alt="KostFinder" className="h-10 w-auto" />
           </Link>
 
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate-800 md:flex">
@@ -62,6 +63,9 @@ export default function Navbar() {
                 <Link to="/bookings" className="transition hover:text-pine">
                   Booking
                 </Link>
+                <Link to="/hunian" className="transition hover:text-pine">
+                  Hunian Saya
+                </Link>
                 <Link to="/favorites" className="transition hover:text-pine">
                   Favorit
                 </Link>
@@ -69,9 +73,14 @@ export default function Navbar() {
             )}
 
             {user && isOwner && (
-              <Link to="/owner" className="transition hover:text-pine">
-                Kost Saya
-              </Link>
+              <>
+                <Link to="/owner" className="transition hover:text-pine">
+                  Kost Saya
+                </Link>
+                <Link to="/owner/penghuni" className="transition hover:text-pine">
+                  Penghuni
+                </Link>
+              </>
             )}
           </nav>
         </div>
@@ -161,6 +170,9 @@ export default function Navbar() {
                 <Link to="/bookings" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
                   Booking
                 </Link>
+                <Link to="/hunian" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
+                  Hunian Saya
+                </Link>
                 <Link to="/favorites" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
                   Favorit
                 </Link>
@@ -168,9 +180,14 @@ export default function Navbar() {
             )}
 
             {user && isOwner && (
-              <Link to="/owner" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
-                Kost Saya
-              </Link>
+              <>
+                <Link to="/owner" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
+                  Kost Saya
+                </Link>
+                <Link to="/owner/penghuni" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
+                  Penghuni
+                </Link>
+              </>
             )}
 
             {user && (
