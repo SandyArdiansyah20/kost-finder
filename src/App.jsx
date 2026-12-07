@@ -14,7 +14,9 @@ import Dashboard from './pages/owner/Dashboard.jsx'
 import ListingForm from './pages/owner/ListingForm.jsx'
 import Inquiries from './pages/owner/Inquiries.jsx'
 import MyBookings from './pages/MyBookings.jsx'
-import OwnerBookings from './pages/owner/Bookings.jsx'
+import OwnerBookings from './pages/owner/Bookings.jsx'// di bagian import
+import Hunian from './pages/Hunian.jsx'
+import Penghuni from './pages/owner/Penghuni.jsx'
 
 export default function App() {
   return (
@@ -37,6 +39,8 @@ export default function App() {
           <Route path="/owner/edit/:id" element={<ProtectedRoute ownerOnly><ListingForm /></ProtectedRoute>} />
           <Route path="/owner/inquiries" element={<ProtectedRoute ownerOnly><Inquiries /></ProtectedRoute>} />
           <Route path="*" element={<p className="py-20 text-center">Halaman tidak ditemukan.</p>} />
+          <Route path="/hunian" element={<ProtectedRoute><Hunian /></ProtectedRoute>} />
+          <Route path="/owner/penghuni" element={<ProtectedRoute ownerOnly><Penghuni /></ProtectedRoute>} />
         </Routes>
       </main>
       <Footer />

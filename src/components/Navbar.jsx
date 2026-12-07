@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.jsx'
-import { supabase } from '../lib/supabaseClient'
+import logo from './img/logo.png'
 
 export default function Navbar() {
   const { user, profile, isOwner, signOut } = useAuth()
   const [openProfile, setOpenProfile] = useState(false)
   const [openMobile, setOpenMobile] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
   const profileRef = useRef(null)
   const navigate = useNavigate()
   const location = useLocation()
@@ -26,42 +25,6 @@ export default function Navbar() {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
-
-  // Hitung jumlah pesan belum dibaca & update otomatis secara realtime
-  useEffect(() => {
-    if (!user?.id) {
-      setUnreadCount(0)
-      return
-    }
-
-    const fetchUnread = async () => {
-      // RLS memastikan hanya pesan di conversation milik user ini yang dihitung
-      const { count } = await supabase
-        .from('messages')
-        .select('*', { count: 'exact', head: true })
-        .neq('sender_id', user.id)
-        .eq('is_read', false)
-
-      setUnreadCount(count ?? 0)
-    }
-
-    fetchUnread()
-
-    const channel = supabase
-      .channel(`navbar-unread-${user.id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'messages' },
-        () => {
-          fetchUnread()
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [user?.id, location.pathname])
 
   const handleLogout = async () => {
     setOpenProfile(false)
@@ -82,18 +45,12 @@ export default function Navbar() {
     </svg>
   )
 
-  const badge = unreadCount > 0 && (
-    <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-pine px-1.5 text-[11px] font-bold text-white">
-      {unreadCount > 99 ? '99+' : unreadCount}
-    </span>
-  )
-
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <div className="flex items-center gap-8">
-          <Link to="/" className="flex items-center" aria-label="KostFinder, ke beranda">
-            <img src="/src/components/img/logo.png" alt="KostFinder" className="h-8 w-auto" />
+          <Link to="/" className="flex shrink-0 items-center" aria-label="KostFinder, ke beranda">
+            <img src={logo} alt="KostFinder" className="h-10 w-auto" />
           </Link>
 
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate-800 md:flex">
@@ -106,11 +63,11 @@ export default function Navbar() {
                 <Link to="/bookings" className="transition hover:text-pine">
                   Booking
                 </Link>
+                <Link to="/hunian" className="transition hover:text-pine">
+                  Hunian Saya
+                </Link>
                 <Link to="/favorites" className="transition hover:text-pine">
                   Favorit
-                </Link>
-                <Link to="/pesan" className="flex items-center transition hover:text-pine">
-                  Pesan{badge}
                 </Link>
               </>
             )}
@@ -120,8 +77,8 @@ export default function Navbar() {
                 <Link to="/owner" className="transition hover:text-pine">
                   Kost Saya
                 </Link>
-                <Link to="/owner/inquiries" className="flex items-center transition hover:text-pine">
-                  Pesan Masuk{badge}
+                <Link to="/owner/penghuni" className="transition hover:text-pine">
+                  Penghuni
                 </Link>
               </>
             )}
@@ -213,11 +170,11 @@ export default function Navbar() {
                 <Link to="/bookings" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
                   Booking
                 </Link>
+                <Link to="/hunian" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
+                  Hunian Saya
+                </Link>
                 <Link to="/favorites" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
                   Favorit
-                </Link>
-                <Link to="/pesan" className="flex items-center rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
-                  Pesan{badge}
                 </Link>
               </>
             )}
@@ -227,8 +184,8 @@ export default function Navbar() {
                 <Link to="/owner" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
                   Kost Saya
                 </Link>
-                <Link to="/owner/inquiries" className="flex items-center rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
-                  Pesan Masuk{badge}
+                <Link to="/owner/penghuni" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
+                  Penghuni
                 </Link>
               </>
             )}
