@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.jsx'
+import { supabase } from '../lib/supabaseClient'
 import logo from './img/logo.png'
 
 export default function Navbar() {
   const { user, profile, isOwner, signOut } = useAuth()
   const [openProfile, setOpenProfile] = useState(false)
   const [openMobile, setOpenMobile] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
   const profileRef = useRef(null)
   const navigate = useNavigate()
   const location = useLocation()
@@ -26,6 +28,41 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  // Hitung jumlah pesan belum dibaca & update otomatis secara realtime
+  useEffect(() => {
+    if (!user?.id) {
+      setUnreadCount(0)
+      return
+    }
+
+    const fetchUnread = async () => {
+      const { count } = await supabase
+        .from('messages')
+        .select('*', { count: 'exact', head: true })
+        .neq('sender_id', user.id)
+        .eq('is_read', false)
+
+      setUnreadCount(count ?? 0)
+    }
+
+    fetchUnread()
+
+    const channel = supabase
+      .channel(`navbar-unread-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'messages' },
+        () => {
+          fetchUnread()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [user?.id, location.pathname])
+
   const handleLogout = async () => {
     setOpenProfile(false)
     setOpenMobile(false)
@@ -43,6 +80,12 @@ export default function Navbar() {
     <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
     </svg>
+  )
+
+  const badge = unreadCount > 0 && (
+    <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-pine px-1.5 text-[11px] font-bold text-white">
+      {unreadCount > 99 ? '99+' : unreadCount}
+    </span>
   )
 
   return (
@@ -69,6 +112,9 @@ export default function Navbar() {
                 <Link to="/favorites" className="transition hover:text-pine">
                   Favorit
                 </Link>
+                <Link to="/pesan" className="flex items-center transition hover:text-pine">
+                  Chat{badge}
+                </Link>
               </>
             )}
 
@@ -79,6 +125,9 @@ export default function Navbar() {
                 </Link>
                 <Link to="/owner/penghuni" className="transition hover:text-pine">
                   Penghuni
+                </Link>
+                <Link to="/owner/inquiries" className="flex items-center transition hover:text-pine">
+                  Chat{badge}
                 </Link>
               </>
             )}
@@ -176,6 +225,9 @@ export default function Navbar() {
                 <Link to="/favorites" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
                   Favorit
                 </Link>
+                <Link to="/pesan" className="flex items-center rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
+                  Chat{badge}
+                </Link>
               </>
             )}
 
@@ -186,6 +238,9 @@ export default function Navbar() {
                 </Link>
                 <Link to="/owner/penghuni" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
                   Penghuni
+                </Link>
+                <Link to="/owner/inquiries" className="flex items-center rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-pine">
+                  Chat{badge}
                 </Link>
               </>
             )}
