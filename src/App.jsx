@@ -9,6 +9,7 @@ import Register from './pages/Register.jsx'
 import Favorites from './pages/Favorites.jsx'
 import About from './pages/About.jsx'
 import Profile from './pages/Profile.jsx'
+import Messages from './pages/Messages.jsx'
 import Dashboard from './pages/owner/Dashboard.jsx'
 import ListingForm from './pages/owner/ListingForm.jsx'
 import Inquiries from './pages/owner/Inquiries.jsx'
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/favorites" element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
           <Route path="/bookings" element={<ProtectedRoute><MyBookings /></ProtectedRoute>} />
+          <Route path="/pesan" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
           <Route path="/owner/bookings" element={<ProtectedRoute ownerOnly><OwnerBookings /></ProtectedRoute>} />
           <Route path="/owner" element={<ProtectedRoute ownerOnly><Dashboard /></ProtectedRoute>} />
           <Route path="/owner/new" element={<ProtectedRoute ownerOnly><ListingForm /></ProtectedRoute>} />

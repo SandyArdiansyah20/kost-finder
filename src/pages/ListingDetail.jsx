@@ -13,6 +13,7 @@ export default function ListingDetail() {
   const [reviews, setReviews] = useState([])
   const [active, setActive] = useState(0)
   const [msg, setMsg] = useState('')
+  const [sendingMsg, setSendingMsg] = useState(false)
   const [notice, setNotice] = useState('')
   const [rev, setRev] = useState({ rating: 5, comment: '' })
   const [notFound, setNotFound] = useState(false)
@@ -34,9 +35,54 @@ export default function ListingDetail() {
   const sendInquiry = async (e) => {
     e.preventDefault()
     if (!user) return navigate('/login')
-    const { error } = await supabase.from('inquiries').insert({ listing_id: id, seeker_id: user.id, message: msg })
-    setNotice(error ? `Gagal mengirim: ${error.message}` : 'Pesan terkirim ke pemilik.')
-    if (!error) setMsg('')
+
+    const trimmed = msg.trim()
+    if (!trimmed || sendingMsg) return
+
+    if (user.id === l.owner_id) {
+      setNotice('Kamu tidak dapat mengirim pesan ke kos milikmu sendiri.')
+      return
+    }
+
+    setSendingMsg(true)
+    setNotice('')
+
+    // 1. Cari atau buat room percakapan (berkat UNIQUE constraint di 005_chat.sql)
+    const { data: conv, error: convError } = await supabase
+      .from('conversations')
+      .upsert(
+        {
+          listing_id: id,
+          seeker_id: user.id,
+          owner_id: l.owner_id,
+        },
+        { onConflict: 'listing_id,seeker_id,owner_id' }
+      )
+      .select()
+      .single()
+
+    if (convError) {
+      setNotice(`Gagal memulai obrolan: ${convError.message}`)
+      setSendingMsg(false)
+      return
+    }
+
+    // 2. Masukkan isi pesan ke tabel messages
+    const { error: msgError } = await supabase.from('messages').insert({
+      conversation_id: conv.id,
+      sender_id: user.id,
+      content: trimmed,
+    })
+
+    setSendingMsg(false)
+
+    if (msgError) {
+      setNotice(`Gagal mengirim pesan: ${msgError.message}`)
+    } else {
+      setMsg('')
+      // 3. Arahkan langsung ke halaman chat pencari kost dan buka room ini
+      navigate('/pesan', { state: { conversationId: conv.id } })
+    }
   }
 
   const sendReview = async (e) => {
@@ -53,6 +99,7 @@ export default function ListingDetail() {
   const images = [...l.listing_images].sort((a, b) => a.position - b.position)
   const avg = reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : null
   const wa = l.profiles?.phone ? `https://wa.me/${l.profiles.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Halo, saya tertarik dengan kos "${l.title}" di KostFinder.`)}` : null
+  const isOwnerOfThisListing = user?.id === l.owner_id
 
   return (
     <div className="grid gap-8 lg:grid-cols-3">
@@ -115,10 +162,22 @@ export default function ListingDetail() {
         <BookingCard listing={l} />
         <p className="text-sm text-slate-600">Pemilik: {l.profiles?.full_name}</p>
         {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn w-full">Hubungi lewat WhatsApp</a>}
-        <form onSubmit={sendInquiry} className="space-y-2">
-          <textarea className="input" rows="3" required placeholder="Tulis pertanyaan untuk pemilik" value={msg} onChange={(e) => setMsg(e.target.value)} />
-          <button className="btn-ghost w-full">Kirim pesan</button>
-        </form>
+
+        {!isOwnerOfThisListing && (
+          <form onSubmit={sendInquiry} className="space-y-2">
+            <textarea
+              className="input"
+              rows="3"
+              required
+              placeholder="Tulis pertanyaan untuk pemilik"
+              value={msg}
+              onChange={(e) => setMsg(e.target.value)}
+            />
+            <button disabled={sendingMsg} className="btn-ghost w-full">
+              {sendingMsg ? 'Mengirim…' : 'Kirim pesan'}
+            </button>
+          </form>
+        )}
         {notice && <p className="text-sm text-pine">{notice}</p>}
       </aside>
 
