@@ -2,12 +2,45 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 
+function formatChatDateLabel(dateString) {
+    const msgDate = new Date(dateString)
+    const today = new Date()
+    const startOfMsg = new Date(msgDate.getFullYear(), msgDate.getMonth(), msgDate.getDate())
+    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+
+    const diffDays = Math.round((startOfToday - startOfMsg) / (1000 * 60 * 60 * 24))
+
+    // Logika selisih hari
+    if (diffDays === 0) return 'Hari Ini'
+    if (diffDays === 1) return 'Kemarin'
+    if (diffDays >= 2 && diffDays <= 6) {
+        return msgDate.toLocaleDateString('id-ID', { weekday: 'long' })
+    }
+
+    // Lebih dari 1 minggu: format dd/mm/yyyy
+    const day = String(msgDate.getDate()).padStart(2, '0')
+    const month = String(msgDate.getMonth() + 1).padStart(2, '0')
+    const year = msgDate.getFullYear()
+    return `${day}/${month}/${year}`
+}
+
+function isDifferentDay(dateA, dateB) {
+    if (!dateA || !dateB) return true
+    const a = new Date(dateA)
+    const b = new Date(dateB)
+    return (
+        a.getFullYear() !== b.getFullYear() ||
+        a.getMonth() !== b.getMonth() ||
+        a.getDate() !== b.getDate()
+    )
+}
+
 export default function ChatRoom({ conversation, currentUserId, counterpartName }) {
     const [messages, setMessages] = useState([])
     const [newMessage, setNewMessage] = useState('')
     const [loading, setLoading] = useState(true)
     const [sending, setSending] = useState(false)
-    const bottomRef = useRef(null)
+    const chatContainerRef = useRef(null)
 
     // 1. Ambil riwayat pesan & tandai pesan lawan bicara sebagai sudah dibaca
     useEffect(() => {
@@ -78,7 +111,10 @@ export default function ChatRoom({ conversation, currentUserId, counterpartName 
 
     // 3. Auto-scroll ke pesan paling bawah setiap kali ada pesan baru
     useEffect(() => {
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+        const container = chatContainerRef.current
+        if (container) {
+            container.scrollTop = container.scrollHeight
+        }
     }, [messages])
 
     // 4. Fungsi kirim pesan
@@ -124,38 +160,49 @@ export default function ChatRoom({ conversation, currentUserId, counterpartName 
             </div>
 
             {/* Area Bubble Chat */}
-            <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4">
+            <div ref={chatContainerRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50/60 p-4">
                 {loading ? (
                     <p className="text-center text-sm text-slate-400">Memuat percakapan…</p>
                 ) : messages.length === 0 ? (
                     <p className="text-center text-sm text-slate-400">Belum ada pesan di obrolan ini.</p>
                 ) : (
-                    messages.map((msg) => {
+                    messages.map((msg, index) => {
                         const isMine = msg.sender_id === currentUserId
+                        const prevMsg = messages[index - 1]
+                        const showDateDivider = isDifferentDay(msg.created_at, prevMsg?.created_at)
+
                         return (
-                            <div
-                                key={msg.id}
-                                className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                            >
-                                <div
-                                    className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${isMine
+                            <div key={msg.id} className="space-y-3">
+                                {/* Pemisah Tanggal ala WhatsApp */}
+                                {showDateDivider && (
+                                    <div className="my-2 flex justify-center">
+                                        <span className="rounded-full bg-slate-200/80 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-2xs">
+                                            {formatChatDateLabel(msg.created_at)}
+                                        </span>
+                                    </div>
+                                )}
+
+                                {/* Bubble Chat */}
+                                <div className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                                    <div
+                                        className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${isMine
                                             ? 'rounded-br-sm bg-pine text-white'
                                             : 'rounded-bl-sm bg-white text-slate-800 border border-slate-100'
-                                        }`}
-                                >
-                                    <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                                            }`}
+                                    >
+                                        <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                                    </div>
+                                    <span className="mt-1 px-1 text-[11px] text-slate-400">
+                                        {new Date(msg.created_at).toLocaleTimeString('id-ID', {
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                        })}
+                                    </span>
                                 </div>
-                                <span className="mt-1 px-1 text-[11px] text-slate-400">
-                                    {new Date(msg.created_at).toLocaleTimeString('id-ID', {
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                    })}
-                                </span>
                             </div>
                         )
                     })
                 )}
-                <div ref={bottomRef} />
             </div>
 
             {/* Form Input Balasan */}
@@ -164,15 +211,48 @@ export default function ChatRoom({ conversation, currentUserId, counterpartName 
                     type="text"
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder="Tulis balasan pesan…"
+                    placeholder="Tulis Pesan"
                     className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-pine focus:outline-none"
                 />
                 <button
                     type="submit"
                     disabled={sending || !newMessage.trim()}
-                    className="rounded-xl bg-pine px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                    aria-label="Kirim pesan"
+                    title="Kirim pesan"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pine text-white transition hover:opacity-90"
                 >
-                    {sending ? 'Mengirim…' : 'Kirim'}
+                    {sending ? (
+                        <svg
+                            className="h-5 w-5 animate-spin"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <circle
+                                className="opacity-25"
+                                cx="12"
+                                cy="12"
+                                r="10"
+                                stroke="currentColor"
+                                strokeWidth="3"
+                            />
+                            <path
+                                d="M12 2a10 10 0 0 1 10 10"
+                                stroke="currentColor"
+                                strokeWidth="3"
+                                strokeLinecap="round"
+                            />
+                        </svg>
+                    ) : (
+                        <svg
+                            className="h-5 w-5 -rotate-45 translate-x-0.5 -translate-y-0.5"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
+                        </svg>
+                    )}
                 </button>
             </form>
         </div>
