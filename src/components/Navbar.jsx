@@ -4,6 +4,8 @@ import { useAuth } from '../hooks/useAuth.jsx'
 import { supabase } from '../lib/supabaseClient'
 import logo from './img/logo.png'
 
+
+
 export default function Navbar() {
   const { user, profile, isOwner, signOut } = useAuth()
   const [openProfile, setOpenProfile] = useState(false)
